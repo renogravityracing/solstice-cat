@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Solstice Cat</title>
+<meta name="description" content="Solstice Cat: a team scavenger-hunt tracker for bike crews. Enter your team code, complete tasks, upload photo or video proof and climb the leaderboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0f2c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eaf1fb" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Solstice Cat">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/Honk.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/BodoniModa.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i class="stars"></i><i class="stars b"></i><i class="snow"></i><i class="snow b"></i></div>
+<div class="wrap" id="app"><p class="mk">Lighting the lanterns…</p></div>
+<noscript><div class="wrap"><p class="err">This app needs JavaScript. Turn it on and reload.</p></div></noscript>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
