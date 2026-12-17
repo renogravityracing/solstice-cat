@@ -319,7 +319,7 @@ const kill = (id, label, fn, cls = "x") => h("button", {
 }, S.arm === id ? "Tap again" : label);
 
 /* ---------- screens ---------- */
-const LOGO = '<img src="icons/logo.png" width="58" height="57" alt="" decoding="async">';
+const LOGO = '<img src="logo.png" width="58" height="57" alt="" decoding="async">';
 /* One logo element, reused on every redraw, so the picture never reloads or flickers. */
 let logoEl = null;
 function logo() { if (!logoEl) { logoEl = h("span"); logoEl.innerHTML = LOGO; } return logoEl; }

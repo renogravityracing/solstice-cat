@@ -1,9 +1,9 @@
-@font-face{font-family:"Bodoni Moda";font-style:normal;font-weight:400 900;font-display:swap;src:url("fonts/BodoniModa.woff") format("woff")}
-@font-face{font-family:"Bodoni Moda";font-style:italic;font-weight:400 900;font-display:swap;src:url("fonts/BodoniModa-Italic.woff") format("woff")}
-@font-face{font-family:"Honk";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/Honk.woff") format("woff")}
+@font-face{font-family:"Bodoni Moda";font-style:normal;font-weight:400 900;font-display:swap;src:url("BodoniModa.woff") format("woff")}
+@font-face{font-family:"Bodoni Moda";font-style:italic;font-weight:400 900;font-display:swap;src:url("BodoniModa-Italic.woff") format("woff")}
+@font-face{font-family:"Honk";font-style:normal;font-weight:400;font-display:swap;src:url("Honk.woff") format("woff")}
 /* Solstice Cat: midnight sky, gold sunrise, string lights.
    Type: Honk for big headings, Bodoni Moda for everything else (both SIL Open Font License,
-   licences in fonts/), served from fonts/.
+   licences are the OFL-*.txt files next to them).
    Dark mode is the longest night; light mode is a snowy winter dawn.
    Change the colours in the two :root blocks below. */
 :root{--font:"Bodoni Moda","Bodoni 72","Didot","Times New Roman",serif;--display:"Honk","Bodoni Moda","Bodoni 72","Didot","Times New Roman",serif;--bg:#eaf1fb;--ink:#0c1238;--card:#fbfcff;--mut:#4b5578;

@@ -1,10 +1,10 @@
 // Service worker: lets the app open instantly and show its shell when the signal drops.
 // It only touches files from this site, never Supabase or CDN requests, and it always
 // tries the network first so a new deploy shows up right away.
-const CACHE = "solstice-cat-v5";
+const CACHE = "solstice-cat-v6";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "manifest.webmanifest",
-               "icons/icon-192.png", "icons/icon-512.png", "icons/logo.png",
-               "fonts/Honk.woff", "fonts/BodoniModa.woff", "fonts/BodoniModa-Italic.woff"];
+               "icon-192.png", "icon-512.png", "logo.png",
+               "Honk.woff", "BodoniModa.woff", "BodoniModa-Italic.woff"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
