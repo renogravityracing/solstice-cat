@@ -152,3 +152,33 @@ button.yel{background:var(--gold);color:var(--dk)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .stars{display:block}}
 :root[data-theme="dark"] .stars{display:block}
 @media (prefers-reduced-motion:reduce){.sky i{animation:none}}
+
+/* Hide and Go Seek and Rides */
+.row.nochk .pf{padding-left:0}
+.row.nochk .t .mk{font-size:1.05rem}
+.row.nochk .t .mut{margin:2px 0 0}
+.row.gone .t .mk{text-decoration:line-through;color:var(--mut)}
+.row.gone .pts{background:var(--dk);color:var(--snow);border-color:var(--ink)}
+.two{display:flex;gap:10px}
+.two input{flex:1 1 0;min-width:0}
+input[type=date],input[type=time]{min-height:46px;font-family:inherit}
+
+/* Hunts: photos, HQ finds list, team picker */
+a.pic{display:block;line-height:0;margin-top:6px}
+a.pic img{width:64px;height:64px;object-fit:cover;border:3px solid var(--ink);display:block;background:#000}
+.pf a.pic,.ed a.pic,.fnd a.pic{margin-top:0}
+.fl{flex-basis:100%;display:flex;flex-direction:column;gap:10px;padding-top:4px}
+.fnd{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+select{width:100%;min-height:46px;font:inherit;font-weight:500;padding:10px;border:3px solid var(--ink);background:var(--bg);color:var(--ink);margin:6px 0;border-radius:0}
+.ed select{flex:1 1 150px;margin:0;min-width:0}
+
+/* Rides: links and photos */
+.lks{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lk{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+a.lnk{display:inline-block;padding:4px 10px;border:3px solid var(--ink);background:var(--gold);color:var(--dk);font-weight:700;font-size:1rem;text-decoration:none;box-shadow:3px 3px 0 var(--ink);overflow-wrap:anywhere}
+.thumbs{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px}
+.thumbs a.pic{margin-top:0}
+.th{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.th .x{margin:0}
+.ed input.wide{flex:1 1 100%}
+@media (max-width:360px){.two{flex-direction:column;gap:0}}

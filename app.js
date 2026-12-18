@@ -251,6 +251,7 @@ function leaveHq() {
   if (!S.hqok) return false;
   S.hqok = false; S.adminTeams = []; S.sub = "teams";
   S.hmsg = ""; S.pmsg = ""; S.pbad = false; S.editCat = null; S.arm = null;
+  M.edit = null; M.rmode = null; M.hrow = null; M.herr = "";
   hqLocking = hqLocking.then(() => S.sb && S.sb.rpc("hq_lock")).catch(() => {});
   return true;
 }
@@ -445,23 +446,377 @@ const pwCard = () => h("div", { class: "card" }, h("h2", {}, "HQ password"),
   S.pmsg && h("p", { class: S.pbad ? "err" : "mut" }, S.pmsg), h("button", { onclick: setPw }, "Change password"));
 
 function hqView() {
-  const subs = [["teams", "Teams"], ["proof", "Proof of Points"], ["bible", "Bible"], ["pw", "Password"]];
+  const subs = [["teams", "Teams"], ["proof", "Proof of Points"], ["bible", "Bible"], ["seek", "Hunts"], ["rides", "Ride Plans"], ["pw", "Password"]];
   return h("div", {},
     h("p", {}, h("button", { class: "x", onclick: signOut }, "Sign out of HQ")),
-    h("div", { class: "tabs" }, ...subs.map(([k, l]) => h("button", { class: S.sub === k ? "on" : "", onclick: () => { S.sub = k; S.hmsg = ""; render(); } }, l))),
-    S.sub === "proof" ? proofCard() : S.sub === "bible" ? bibleCard() : S.sub === "pw" ? pwCard() : teamsCard());
+    h("div", { class: "tabs" }, ...subs.map(([k, l]) => h("button", { class: S.sub === k ? "on" : "", onclick: () => { S.sub = k; S.hmsg = ""; M.hrow = null; M.herr = ""; render(); } }, l))),
+    S.sub === "proof" ? proofCard() : S.sub === "bible" ? bibleCard() : S.sub === "seek" ? hqSeek() : S.sub === "rides" ? hqRides() : S.sub === "pw" ? pwCard() : teamsCard());
+}
+
+/* ---------- Hide and Go Seek and Rides (mock-up) ----------
+   Sample data kept in memory only. Nothing in these tabs talks to the database yet:
+   a reload puts the samples back, and nothing is shared between phones.
+   Hunts and finds are shared by HQ and the teams, so what HQ does shows on the team tab. */
+const M = { for: undefined, hunts: null, finds: [], rides: null, goingBy: {}, err: "", herr: "", hrow: null, edit: null, rmode: null, np: null, rl: [], rp: [] };
+const PREVIEW = "Preview with sample data. Nothing here is saved or shared yet.";
+function mockFor() { if (M.for !== S.team) Object.assign(M, { for: S.team, err: "" }); }
+const myName = () => (teamById(S.team) || {}).name || "Your crew";
+const p2 = n => String(n).padStart(2, "0");
+const isoDay = off => { const d = new Date(); d.setDate(d.getDate() + off); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); };
+const dayLabel = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+const timeLabel = t => t ? new Date("2000-01-01T" + t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+const val = id => ($("#" + id).value || "").trim();
+const clearIn = (...ids) => ids.forEach(i => { $("#" + i).value = ""; });
+
+/* Hide and Go Seek. HQ adds and updates the hunts (HQ tab, Hunts). Teams find them and upload a photo. */
+const uid = () => "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const dropUrl = u => { if (u && /^blob:/.test(u)) URL.revokeObjectURL(u); };
+const picLink = (url, alt) => h("a", { class: "pic", href: url, target: "_blank", rel: "noopener" }, h("img", { src: url, alt, loading: "lazy" }));
+const teamsList = () => S.teams.filter(t => t.claimed);
+const findsOf = s => M.finds.filter(f => f.hunt === s.id);
+const myFind = s => M.finds.find(f => f.hunt === s.id && f.team === S.team);
+const bad = e => (e && e.message) || "Couldn’t read that photo.";
+const goodPts = n => Number.isInteger(n) && n >= 1 && n <= 100;
+const PTS_MSG = "Points must be a whole number from 1 to 100.";
+
+/* Opens the photo picker, shrinks the photo, and gives back a temporary link to it (or null if they backed out). */
+const pickPhoto = () => new Promise((ok, no) => {
+  const i = h("input", { type: "file", accept: "image/*", style: "display:none" });
+  document.body.append(i);
+  i.addEventListener("cancel", () => { i.remove(); ok(null); }, { once: true });
+  i.addEventListener("change", async () => {
+    const f = i.files[0]; i.remove();
+    if (!f) return ok(null);
+    if (!/^image\//.test(f.type || "")) return no(new Error("Pick a photo, not a video or another kind of file."));
+    try { ok(URL.createObjectURL(await jpeg(f))); } catch (e) { no(e); }
+  }, { once: true });
+  i.click();
+});
+
+function hunts() {
+  if (!M.hunts) {
+    M.hunts = [
+      { id: "h1", clue: "Low and blue, where the river slips under the road.", area: "Riverside", pts: 25, photo: null, closed: false },
+      { id: "h2", clue: "Ask the bike with the broken bell. Check behind its seat.", area: "Midtown", pts: 15, photo: null, closed: false },
+      { id: "h3", clue: "Last light on the longest night. Look up, not down.", area: "Old town", pts: 40, photo: null, closed: true }
+    ];
+    M.finds.push({ id: "f0", hunt: "h3", team: "sample-1", name: "Night Owls", photo: null, how: "meetup" });
+  }
+  return M.hunts;
+}
+
+/* ----- team side: see the hunts, add a photo when you find one ----- */
+async function findIt(s) {
+  M.err = "";
+  let url;
+  try { url = await pickPhoto(); } catch (e) { M.err = bad(e); return render(); }
+  if (!url) return;
+  if (s.closed || myFind(s)) { dropUrl(url); return render(); }
+  M.finds.push({ id: uid(), hunt: s.id, team: S.team, name: myName(), photo: url, how: "photo" });
+  render();
+}
+const dropFind = f => { dropUrl(f.photo); M.finds = M.finds.filter(x => x !== f); };
+
+function seekRow(s) {
+  const mine = myFind(s), other = findsOf(s).some(f => f.team !== S.team);
+  return h("div", { class: "row nochk" + (s.closed && !mine ? " gone" : "") },
+    h("span", { class: "t" }, h("div", { class: "mk" }, s.clue), s.area && h("div", { class: "mut" }, s.area), s.photo && picLink(s.photo, "Photo clue")),
+    h("span", { class: "pts" }, fmt(s.pts) + " pts"),
+    h("div", { class: "pf" },
+      mine ? [
+        mine.photo && picLink(mine.photo, "Your photo"),
+        h("span", { class: "mut" }, mine.how === "photo" ? "You found it ★" : "Found at the meet up ★"),
+        mine.how === "photo" && h("button", { class: "x blk", onclick: () => { dropFind(mine); render(); } }, "Remove")]
+      : s.closed ? h("span", { class: "mut" }, other ? "Found by another crew. Finders keepers." : "Closed")
+      : h("button", { class: "x add", onclick: () => findIt(s) }, "Add photo")));
+}
+
+function seekView() {
+  mockFor();
+  const L = hunts(), got = L.filter(s => myFind(s)), total = L.filter(s => !s.closed || myFind(s)).length;
+  return h("div", { class: "card" }, h("h2", {}, "Hide and Go Seek"),
+    h("p", { class: "mut" }, "Finders keepers. Take a photo by the location and upload here or bring the item to the final meet up"),
+    h("div", { class: "row nochk" },
+      h("span", { class: "t mk" }, "Your crew has found " + got.length + " of " + total),
+      h("span", { class: "pts" }, fmt(got.reduce((n, s) => n + s.pts, 0)) + " pts")),
+    M.err && h("p", { class: "err" }, M.err),
+    h("h3", { class: "cat" }, h("span", {}, "On the hunt"), h("span", { class: "mut" }, L.length + (L.length === 1 ? " hunt" : " hunts"))),
+    L.length ? L.map(seekRow) : h("p", { class: "mut" }, "No hunts yet. HQ adds them."),
+    h("p", { class: "mut hint" }, PREVIEW));
+}
+
+/* ----- HQ side (HQ tab, Hunts): add, update, close and delete hunts, and see who found what ----- */
+const rowMsg = s => M.hrow && M.hrow.id === s.id && h("p", { class: "err" }, M.hrow.text);
+const rowErr = (s, text) => { M.hrow = { id: s.id, text }; render(); };
+
+async function newPhoto() {
+  M.herr = "";
+  try { const u = await pickPhoto(); if (u) { dropUrl(M.np); M.np = u; } } catch (e) { M.herr = bad(e); }
+  render();
+}
+function addHunt() {
+  const clue = val("hz-clue"), area = val("hz-area"), raw = val("hz-pts"), pts = raw === "" ? 10 : Number(raw);
+  M.herr = !clue ? "Write a clue first." : !goodPts(pts) ? PTS_MSG : "";
+  if (!M.herr) {
+    hunts().unshift({ id: uid(), clue, area, pts, photo: M.np, closed: false });
+    M.np = null; clearIn("hz-clue", "hz-area", "hz-pts");
+  }
+  render();
+}
+async function setPhoto(s) {
+  M.hrow = null;
+  try { const u = await pickPhoto(); if (u) { dropUrl(s.photo); s.photo = u; } } catch (e) { M.hrow = { id: s.id, text: bad(e) }; }
+  render();
+}
+function saveHunt(s) {
+  const clue = val("he-clue-" + s.id), area = val("he-area-" + s.id), pts = Number(val("he-pts-" + s.id));
+  if (!clue) return rowErr(s, "The clue can’t be empty.");
+  if (!goodPts(pts)) return rowErr(s, PTS_MSG);
+  Object.assign(s, { clue, area, pts }); M.edit = null; M.hrow = null; render();
+}
+function delHunt(s) {
+  dropUrl(s.photo); findsOf(s).forEach(dropFind);
+  M.hunts = hunts().filter(x => x !== s); if (M.edit === s.id) M.edit = null; M.hrow = null; render();
+}
+function award(s) {
+  const t = teamsList().find(x => x.id === ($("#aw-" + s.id).value || ""));
+  if (!t) return rowErr(s, "Pick a team first.");
+  if (findsOf(s).some(f => f.team === t.id)) return rowErr(s, t.name + " already has this one.");
+  M.finds.push({ id: uid(), hunt: s.id, team: t.id, name: t.name, photo: null, how: "meetup" });
+  s.closed = true; M.hrow = null; render();
+}
+
+function huntAdmin(s) {
+  const fs = findsOf(s), eid = k => "he-" + k + "-" + s.id;
+  return h("div", { class: "row nochk" },
+    h("span", { class: "t" }, h("div", { class: "mk" }, s.clue), h("div", { class: "mut" }, (s.area || "No area given") + " · " + (s.closed ? "Closed" : "Open")), s.photo && picLink(s.photo, "Photo clue")),
+    h("span", { class: "pts" }, fmt(s.pts) + " pts"),
+    M.edit === s.id && h("div", { class: "ed" },
+      h("input", { id: eid("clue"), value: s.clue, maxlength: "120", "aria-label": "Clue", autocomplete: "off" }),
+      h("input", { id: eid("area"), value: s.area || "", maxlength: "40", placeholder: "Area", "aria-label": "Area", autocomplete: "off" }),
+      h("input", { id: eid("pts"), type: "number", inputmode: "numeric", value: String(s.pts), min: "1", max: "100", "aria-label": "Points", onkeydown: onEnter(() => saveHunt(s)) }),
+      h("button", { class: "x add", onclick: () => saveHunt(s) }, "Save"),
+      h("button", { class: "x", onclick: () => { M.edit = null; M.hrow = null; render(); } }, "Cancel")),
+    h("div", { class: "pf" },
+      M.edit !== s.id && h("button", { class: "x", onclick: () => { M.edit = s.id; M.hrow = null; render(); } }, "Edit"),
+      h("button", { class: "x", onclick: () => setPhoto(s) }, s.photo ? "Change photo" : "Add photo"),
+      s.photo && h("button", { class: "x", onclick: () => { dropUrl(s.photo); s.photo = null; render(); } }, "Remove photo"),
+      h("button", { class: "x yel", onclick: () => { s.closed = !s.closed; render(); } }, s.closed ? "Reopen" : "Close hunt"),
+      kill("hz-" + s.id, "Delete", () => delHunt(s), "x pink")),
+    rowMsg(s),
+    h("div", { class: "fl" },
+      h("div", { class: "mut" }, fs.length ? fs.length + (fs.length === 1 ? " find" : " finds") : "No finds yet"),
+      ...fs.map(f => h("div", { class: "fnd" },
+        f.photo && picLink(f.photo, "Photo from " + f.name),
+        h("span", { class: "t" }, f.name + (f.how === "photo" ? " sent a photo" : " brought it to the meet up")),
+        kill("hf-" + f.id, "Reject", () => { dropFind(f); render(); }, "x pink"))),
+      h("div", { class: "ed" },
+        h("select", { id: "aw-" + s.id, "aria-label": "Team that brought it to the meet up" },
+          h("option", { value: "" }, "Pick a team…"), ...teamsList().map(t => h("option", { value: t.id }, t.name))),
+        h("button", { class: "x add", onclick: () => award(s) }, "Mark found"))));
+}
+
+function hqSeek() {
+  const L = hunts();
+  return h("div", { class: "card" }, h("h2", {}, "Hide and Go Seek"),
+    h("p", { class: "mut" }, "Add and update the hunts here. Teams see them on their Hide and Go Seek tab and add a photo when they find one."),
+    h("h3", { class: "cat" }, h("span", {}, "New hunt")),
+    h("input", { id: "hz-clue", placeholder: "Clue (no spoilers)", maxlength: "120", autocomplete: "off" }),
+    h("input", { id: "hz-area", placeholder: "Area, like Midtown (optional)", maxlength: "40", autocomplete: "off" }),
+    h("input", { id: "hz-pts", type: "number", inputmode: "numeric", placeholder: "Points (1 to 100, default 10)", min: "1", max: "100", onkeydown: onEnter(addHunt) }),
+    h("div", { class: "ed" },
+      M.np && picLink(M.np, "Photo for the new hunt"),
+      h("button", { class: "x", onclick: newPhoto }, M.np ? "Change photo" : "Add photo"),
+      M.np && h("button", { class: "x", onclick: () => { dropUrl(M.np); M.np = null; render(); } }, "Remove photo")),
+    M.herr && h("p", { class: "err" }, M.herr),
+    h("button", { onclick: addHunt }, "Add hunt"),
+    h("h3", { class: "cat" }, h("span", {}, "Hunts"), h("span", { class: "mut" }, L.length + (L.length === 1 ? " hunt" : " hunts"))),
+    L.length ? L.map(huntAdmin) : h("p", { class: "mut" }, "No hunts yet. Add the first one above."),
+    h("p", { class: "mut hint" }, PREVIEW));
+}
+
+/* Rides. HQ adds and updates them (HQ tab, Ride Plans), with Strava or other links and photos. Teams see them and tap I'm in. */
+const MAX_PH = 6, MAX_LK = 5;
+function rides() {
+  if (!M.rides) M.rides = [
+    { id: "r1", title: "Solstice lights ride", d: isoDay(3), t: "18:30", spot: "The usual spot", note: "14 mi, easy pace. Lights on every bike.", n: 9, photos: [],
+      links: [{ url: "https://www.strava.com/routes/123456789", label: "Strava route (sample link)" }] },
+    { id: "r2", title: "Coffee and a spin", d: isoDay(1), t: "09:00", spot: "Outside the coffee shop", note: "8 mi, chill. Pastry stop halfway.", n: 5, photos: [], links: [] },
+    { id: "r3", title: "New Year’s Eve roll", d: isoDay(13), t: "21:00", spot: "Downtown, by the big sign", note: "20 mi, spicy. Bring a bell and some noise.", n: 14, photos: [], links: [] }
+  ];
+  return M.rides;
+}
+const going = () => M.goingBy[S.team] || (M.goingBy[S.team] = new Set());
+const riders = r => r.n + Object.values(M.goingBy).filter(g => g.has(r.id)).length;
+const byWhen = L => [...L].sort((x, y) => (x.d + x.t).localeCompare(y.d + y.t));
+
+/* A link has to be a real web address. Anything else (javascript:, mailto:, plain words) is refused. */
+function cleanLink(rawUrl, rawLabel) {
+  let u = (rawUrl || "").trim();
+  if (!u) return { err: "Paste a link first." };
+  if (u.length > 300) return { err: "That link is too long." };
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u;
+  let url; try { url = new URL(u); } catch (e) { return { err: "That doesn’t look like a web link." }; }
+  if (!/^https?:$/.test(url.protocol)) return { err: "Use a web link, like https://www.strava.com/routes/…" };
+  /* Browsers differ on odd host names (some turn spaces into %20), so insist on a plain domain name and no embedded password. */
+  if (url.username || url.password || !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(url.hostname)) return { err: "That doesn’t look like a web link." };
+  const label = (rawLabel || "").trim().slice(0, 40) || (/(^|\.)strava\.com$/i.test(url.hostname) ? "Strava route" : url.hostname.replace(/^www\./, ""));
+  return { link: { url: url.href, label } };
+}
+const linkEl = l => h("a", { class: "lnk", href: l.url, target: "_blank", rel: "noopener noreferrer" }, l.label + " ↗");
+
+/* ----- team side: see the rides, tap I'm in ----- */
+const goRide = r => { const g = going(); g.has(r.id) ? g.delete(r.id) : g.add(r.id); render(); };
+
+function rideRow(r) {
+  const inn = going().has(r.id), n = riders(r);
+  return h("div", { class: "row nochk" },
+    h("span", { class: "t" }, h("div", { class: "mk" }, r.title),
+      h("div", { class: "mut" }, timeLabel(r.t) + " · " + r.spot),
+      r.note && h("div", { class: "mut" }, r.note)),
+    h("span", { class: "pts" }, dayLabel(r.d)),
+    r.photos.length ? h("div", { class: "thumbs" }, ...r.photos.map(u => picLink(u, "Photo for " + r.title))) : null,
+    r.links.length ? h("div", { class: "lks" }, ...r.links.map(linkEl)) : null,
+    h("div", { class: "pf" }, h("span", { class: "mut" }, n + (n === 1 ? " rider in" : " riders in")),
+      h("button", { class: "x " + (inn ? "yel" : "add"), "aria-pressed": inn ? "true" : "false", onclick: () => goRide(r) }, inn ? "I’m in ✓" : "I’m in")));
+}
+
+function ridesView() {
+  mockFor();
+  const L = byWhen(rides());
+  return h("div", { class: "card" }, h("h2", {}, "Rides"),
+    h("p", { class: "mut" }, "Ride or Die"),
+    h("h3", { class: "cat" }, h("span", {}, "Coming up"), h("span", { class: "mut" }, L.length + (L.length === 1 ? " ride" : " rides"))),
+    L.length ? L.map(rideRow) : h("p", { class: "mut" }, "No rides posted yet. HQ adds them here."),
+    h("p", { class: "mut hint" }, PREVIEW));
+}
+
+/* ----- HQ side (HQ tab, Ride Plans): add, update and delete rides, with links and photos ----- */
+const thumbWithRemove = (url, alt, onRemove) => h("div", { class: "th" }, picLink(url, alt), h("button", { class: "x", onclick: onRemove }, "Remove"));
+const linkWithRemove = (l, onRemove) => h("span", { class: "lk" }, linkEl(l), h("button", { class: "x", onclick: onRemove }, "Remove"));
+
+async function draftPhoto() {
+  M.herr = "";
+  if (M.rp.length >= MAX_PH) { M.herr = "Up to " + MAX_PH + " photos per ride."; return render(); }
+  try { const u = await pickPhoto(); if (u) M.rp.push(u); } catch (e) { M.herr = bad(e); }
+  render();
+}
+function draftLink() {
+  if (M.rl.length >= MAX_LK) { M.herr = "Up to " + MAX_LK + " links per ride."; return render(); }
+  const r = cleanLink($("#nr-url").value, $("#nr-lbl").value);
+  M.herr = r.err || "";
+  if (r.link) { M.rl.push(r.link); clearIn("nr-url", "nr-lbl"); }
+  render();
+}
+function addRide() {
+  const title = val("nr-title"), d = $("#nr-date").value, t = $("#nr-time").value, spot = val("nr-spot"), note = val("nr-note");
+  M.herr = !title ? "Give the ride a name." : !d ? "Pick a date." : d < isoDay(0) ? "Pick today or a later date." : !t ? "Pick a start time." : !spot ? "Say where you are meeting." : "";
+  let extra = null;
+  if (!M.herr && val("nr-url")) {        /* a link that was typed but not added yet still counts */
+    if (M.rl.length >= MAX_LK) M.herr = "Up to " + MAX_LK + " links per ride.";
+    else { const r = cleanLink($("#nr-url").value, $("#nr-lbl").value); if (r.err) M.herr = r.err; else extra = r.link; }
+  }
+  if (!M.herr) {
+    rides().push({ id: uid(), title, d, t, spot, note, n: 0, links: extra ? [...M.rl, extra] : M.rl, photos: M.rp });
+    M.rl = []; M.rp = []; clearIn("nr-title", "nr-date", "nr-time", "nr-spot", "nr-note", "nr-url", "nr-lbl");
+  }
+  render();
+}
+async function ridePhoto(r) {
+  M.hrow = null;
+  if (r.photos.length >= MAX_PH) return rowErr(r, "Up to " + MAX_PH + " photos per ride.");
+  try { const u = await pickPhoto(); if (u) r.photos.push(u); } catch (e) { M.hrow = { id: r.id, text: bad(e) }; }
+  render();
+}
+function saveRide(r) {
+  const k = x => val("re-" + x + "-" + r.id), title = k("title"), d = $("#re-date-" + r.id).value, t = $("#re-time-" + r.id).value, spot = k("spot"), note = k("note");
+  if (!title) return rowErr(r, "Give the ride a name.");
+  if (!d) return rowErr(r, "Pick a date.");
+  if (d !== r.d && d < isoDay(0)) return rowErr(r, "Pick today or a later date.");
+  if (!t) return rowErr(r, "Pick a start time.");
+  if (!spot) return rowErr(r, "Say where you are meeting.");
+  Object.assign(r, { title, d, t, spot, note }); M.rmode = null; M.hrow = null; render();
+}
+function saveRideLink(r) {
+  if (r.links.length >= MAX_LK) return rowErr(r, "Up to " + MAX_LK + " links per ride.");
+  const c = cleanLink($("#rk-url-" + r.id).value, $("#rk-lbl-" + r.id).value);
+  if (c.err) return rowErr(r, c.err);
+  r.links.push(c.link); M.rmode = null; M.hrow = null; render();
+}
+function delRide(r) {
+  r.photos.forEach(dropUrl);
+  Object.values(M.goingBy).forEach(g => g.delete(r.id));
+  M.rides = rides().filter(x => x !== r); if (M.rmode && M.rmode.id === r.id) M.rmode = null; M.hrow = null; render();
+}
+
+function rideAdmin(r) {
+  const eid = k => "re-" + k + "-" + r.id, mode = M.rmode && M.rmode.id === r.id ? M.rmode.kind : "", n = riders(r);
+  const open = kind => () => { M.rmode = { id: r.id, kind }; M.hrow = null; render(); };
+  return h("div", { class: "row nochk" },
+    h("span", { class: "t" }, h("div", { class: "mk" }, r.title),
+      h("div", { class: "mut" }, timeLabel(r.t) + " · " + r.spot),
+      r.note && h("div", { class: "mut" }, r.note),
+      h("div", { class: "mut" }, n + (n === 1 ? " rider in" : " riders in"))),
+    h("span", { class: "pts" }, dayLabel(r.d)),
+    r.links.length ? h("div", { class: "lks" }, ...r.links.map((l, i) => linkWithRemove(l, () => { r.links.splice(i, 1); render(); }))) : null,
+    r.photos.length ? h("div", { class: "thumbs" }, ...r.photos.map((u, i) => thumbWithRemove(u, "Photo for " + r.title, () => { dropUrl(u); r.photos.splice(i, 1); render(); }))) : null,
+    mode === "edit" && h("div", { class: "ed" },
+      h("input", { id: eid("title"), value: r.title, maxlength: "60", "aria-label": "Ride name", autocomplete: "off" }),
+      h("div", { class: "two" },
+        h("input", { id: eid("date"), type: "date", value: r.d, "aria-label": "Date" }),
+        h("input", { id: eid("time"), type: "time", value: r.t, "aria-label": "Start time" })),
+      h("input", { id: eid("spot"), value: r.spot, maxlength: "80", "aria-label": "Where we meet", autocomplete: "off" }),
+      h("input", { id: eid("note"), value: r.note || "", maxlength: "100", placeholder: "Distance, pace, notes", "aria-label": "Notes", autocomplete: "off" }),
+      h("button", { class: "x add", onclick: () => saveRide(r) }, "Save"),
+      h("button", { class: "x", onclick: () => { M.rmode = null; M.hrow = null; render(); } }, "Cancel")),
+    mode === "link" && h("div", { class: "ed" },
+      h("input", { id: "rk-url-" + r.id, class: "wide", inputmode: "url", placeholder: "Link (Strava, map…)", "aria-label": "Link", autocomplete: "off", onkeydown: onEnter(() => saveRideLink(r)) }),
+      h("input", { id: "rk-lbl-" + r.id, maxlength: "40", placeholder: "Label (optional)", "aria-label": "Link label", autocomplete: "off", onkeydown: onEnter(() => saveRideLink(r)) }),
+      h("button", { class: "x add", onclick: () => saveRideLink(r) }, "Save link"),
+      h("button", { class: "x", onclick: () => { M.rmode = null; M.hrow = null; render(); } }, "Cancel")),
+    h("div", { class: "pf" },
+      mode !== "edit" && h("button", { class: "x", onclick: open("edit") }, "Edit"),
+      mode !== "link" && h("button", { class: "x", onclick: open("link") }, "Add link"),
+      h("button", { class: "x", onclick: () => ridePhoto(r) }, "Add photo"),
+      kill("hr-" + r.id, "Delete", () => delRide(r), "x pink")),
+    rowMsg(r));
+}
+
+function hqRides() {
+  const L = byWhen(rides());
+  return h("div", { class: "card" }, h("h2", {}, "Ride plans"),
+    h("p", { class: "mut" }, "Add and update the rides here. Teams see them on their Rides tab and tap I’m in. Add Strava or other links, and photos."),
+    h("h3", { class: "cat" }, h("span", {}, "New ride")),
+    h("input", { id: "nr-title", placeholder: "Ride name", maxlength: "60", autocomplete: "off" }),
+    h("div", { class: "two" },
+      h("input", { id: "nr-date", type: "date", "aria-label": "Date", min: isoDay(0) }),
+      h("input", { id: "nr-time", type: "time", "aria-label": "Start time" })),
+    h("input", { id: "nr-spot", placeholder: "Where do we meet?", maxlength: "80", autocomplete: "off" }),
+    h("input", { id: "nr-note", placeholder: "Distance, pace, notes", maxlength: "100", autocomplete: "off" }),
+    h("div", { class: "ed" },
+      h("input", { id: "nr-url", class: "wide", inputmode: "url", placeholder: "Link (Strava, map…)", "aria-label": "Link", autocomplete: "off", onkeydown: onEnter(draftLink) }),
+      h("input", { id: "nr-lbl", maxlength: "40", placeholder: "Label (optional)", "aria-label": "Link label", autocomplete: "off", onkeydown: onEnter(draftLink) }),
+      h("button", { class: "x", onclick: draftLink }, "Add link")),
+    M.rl.length ? h("div", { class: "lks" }, ...M.rl.map((l, i) => linkWithRemove(l, () => { M.rl.splice(i, 1); render(); }))) : null,
+    M.rp.length ? h("div", { class: "thumbs" }, ...M.rp.map((u, i) => thumbWithRemove(u, "Photo for the new ride", () => { dropUrl(u); M.rp.splice(i, 1); render(); }))) : null,
+    h("div", { class: "ed" }, h("button", { class: "x", onclick: draftPhoto }, M.rp.length ? "Add another photo" : "Add photo")),
+    M.herr && h("p", { class: "err" }, M.herr),
+    h("button", { onclick: addRide }, "Add ride"),
+    h("h3", { class: "cat" }, h("span", {}, "Rides"), h("span", { class: "mut" }, L.length + (L.length === 1 ? " ride" : " rides"))),
+    L.length ? L.map(rideAdmin) : h("p", { class: "mut" }, "No rides yet. Add the first one above."),
+    h("p", { class: "mut hint" }, PREVIEW));
 }
 
 /* ---------- layout ---------- */
 function teamView() {
   const t = teamById(S.team) || { name: "…" };
-  const tabs = S.team ? [["tasks", "Tasks"], ["feed", "Feed"], ["board", "Leaderboard"]] : [];
+  const tabs = S.team ? [["tasks", "Tasks"], ["feed", "Feed"], ["board", "Leaderboard"], ["seek", "Hide and Go Seek"], ["rides", "Rides"]] : [];
   tabs.push(["hq", "HQ"]);
   if (!tabs.some(([k]) => k === S.tab)) S.tab = tabs[0][0];
   return h("div", {},
     S.team && h("div", { class: "card team" }, h("p", { class: "mut" }, "Team"), h("h2", {}, t.name), h("div", { class: "score mk" }, fmt(score(S.team)) + " pts")),
-    h("div", { class: "tabs" }, ...tabs.map(([k, l]) => h("button", { class: S.tab === k ? "on" : "", onclick: () => { S.tab = k; render(); } }, l))),
-    S.tab === "board" ? boardView() : S.tab === "feed" ? feedView() : S.tab === "hq" ? (S.hqok ? hqView() : lockCard()) : tasksView(),
+    h("div", { class: "tabs" }, ...tabs.map(([k, l]) => h("button", { class: S.tab === k ? "on" : "", onclick: () => { S.tab = k; M.err = ""; render(); } }, l))),
+    S.tab === "board" ? boardView() : S.tab === "feed" ? feedView() : S.tab === "seek" ? seekView() : S.tab === "rides" ? ridesView() : S.tab === "hq" ? (S.hqok ? hqView() : lockCard()) : tasksView(),
     S.team ? h("button", { class: "x pink", onclick: leave }, "Swap team") : h("button", { class: "x pink", onclick: () => { S.hq = false; render(); } }, "Back"));
 }
 

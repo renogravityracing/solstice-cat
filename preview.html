@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Solstice Cat</title>
+<meta name="description" content="IYKYK, See you on the streets. Stay Warm!">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0f2c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eaf1fb" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Solstice Cat">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="Honk.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="BodoniModa.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<style>
+.demo{position:relative;z-index:2;margin:0;padding:6px 12px;text-align:center;font:14px/1.4 var(--font);background:#060a22;color:#f3efe2;border-bottom:2px solid #ffc83a}
+.demo b{color:#ffc83a;font-weight:700}
+</style>
+</head>
+<body>
+<div class="demo" role="note"><b>Preview</b> on sample data, not your live database. It resets when you reload.<br>Team code <b>SPOKE-DEMO-001</b>, or <b>SPOKE-NEW-001</b> to name a new team. Organizer HQ takes your HQ password.</div>
+<div class="sky" aria-hidden="true"><i class="stars"></i><i class="stars b"></i><i class="snow"></i><i class="snow b"></i></div>
+<div class="wrap" id="app"><p class="mk">Lighting the lanterns…</p></div>
+<noscript><div class="wrap"><p class="err">This app needs JavaScript. Turn it on and reload.</p></div></noscript>
+<script src="demo-backend.js"></script>
+<script>window.APP_CONFIG={SUPABASE_URL:"https://demo.invalid",SUPABASE_ANON_KEY:"sb_publishable_demo_not_a_real_key"};</script>
+<script src="app.js"></script>
+</body>
+</html>
