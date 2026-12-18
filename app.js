@@ -453,22 +453,18 @@ function hqView() {
     S.sub === "proof" ? proofCard() : S.sub === "bible" ? bibleCard() : S.sub === "seek" ? hqSeek() : S.sub === "rides" ? hqRides() : S.sub === "pw" ? pwCard() : teamsCard());
 }
 
-/* ---------- Hide and Go Seek and Rides (mock-up) ----------
+/* ---------- Seek and Ye Shall Find and Rides (mock-up) ----------
    Sample data kept in memory only. Nothing in these tabs talks to the database yet:
    a reload puts the samples back, and nothing is shared between phones.
    Hunts and finds are shared by HQ and the teams, so what HQ does shows on the team tab. */
-const M = { for: undefined, hunts: null, finds: [], rides: null, goingBy: {}, err: "", herr: "", hrow: null, edit: null, rmode: null, np: null, rl: [], rp: [] };
+const M = { for: undefined, hunts: null, finds: [], rides: null, claims: [], err: "", herr: "", hrow: null, edit: null, rmode: null, np: null, rl: [], rp: [] };
 const PREVIEW = "Preview with sample data. Nothing here is saved or shared yet.";
 function mockFor() { if (M.for !== S.team) Object.assign(M, { for: S.team, err: "" }); }
 const myName = () => (teamById(S.team) || {}).name || "Your crew";
-const p2 = n => String(n).padStart(2, "0");
-const isoDay = off => { const d = new Date(); d.setDate(d.getDate() + off); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); };
-const dayLabel = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-const timeLabel = t => t ? new Date("2000-01-01T" + t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
 const val = id => ($("#" + id).value || "").trim();
 const clearIn = (...ids) => ids.forEach(i => { $("#" + i).value = ""; });
 
-/* Hide and Go Seek. HQ adds and updates the hunts (HQ tab, Hunts). Teams find them and upload a photo. */
+/* Seek and Ye Shall Find. HQ adds and updates the hunts (HQ tab, Hunts). Teams find them and upload a photo. */
 const uid = () => "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const dropUrl = u => { if (u && /^blob:/.test(u)) URL.revokeObjectURL(u); };
 const picLink = (url, alt) => h("a", { class: "pic", href: url, target: "_blank", rel: "noopener" }, h("img", { src: url, alt, loading: "lazy" }));
@@ -476,8 +472,8 @@ const teamsList = () => S.teams.filter(t => t.claimed);
 const findsOf = s => M.finds.filter(f => f.hunt === s.id);
 const myFind = s => M.finds.find(f => f.hunt === s.id && f.team === S.team);
 const bad = e => (e && e.message) || "Couldn’t read that photo.";
-const goodPts = n => Number.isInteger(n) && n >= 1 && n <= 100;
-const PTS_MSG = "Points must be a whole number from 1 to 100.";
+const goodPts = n => Number.isInteger(n) && n >= 1 && n <= 25000;
+const PTS_MSG = "Points must be a whole number from 1 to 25,000.";
 
 /* Opens the photo picker, shrinks the photo, and gives back a temporary link to it (or null if they backed out). */
 const pickPhoto = () => new Promise((ok, no) => {
@@ -534,7 +530,7 @@ function seekRow(s) {
 function seekView() {
   mockFor();
   const L = hunts(), got = L.filter(s => myFind(s)), total = L.filter(s => !s.closed || myFind(s)).length;
-  return h("div", { class: "card" }, h("h2", {}, "Hide and Go Seek"),
+  return h("div", { class: "card" }, h("h2", {}, "Seek and Ye Shall Find"),
     h("p", { class: "mut" }, "Finders keepers. Take a photo by the location and upload here or bring the item to the final meet up"),
     h("div", { class: "row nochk" },
       h("span", { class: "t mk" }, "Your crew has found " + got.length + " of " + total),
@@ -594,7 +590,7 @@ function huntAdmin(s) {
     M.edit === s.id && h("div", { class: "ed" },
       h("input", { id: eid("clue"), value: s.clue, maxlength: "120", "aria-label": "Clue", autocomplete: "off" }),
       h("input", { id: eid("area"), value: s.area || "", maxlength: "40", placeholder: "Area", "aria-label": "Area", autocomplete: "off" }),
-      h("input", { id: eid("pts"), type: "number", inputmode: "numeric", value: String(s.pts), min: "1", max: "100", "aria-label": "Points", onkeydown: onEnter(() => saveHunt(s)) }),
+      h("input", { id: eid("pts"), type: "number", inputmode: "numeric", value: String(s.pts), min: "1", max: "25000", "aria-label": "Points", onkeydown: onEnter(() => saveHunt(s)) }),
       h("button", { class: "x add", onclick: () => saveHunt(s) }, "Save"),
       h("button", { class: "x", onclick: () => { M.edit = null; M.hrow = null; render(); } }, "Cancel")),
     h("div", { class: "pf" },
@@ -618,12 +614,12 @@ function huntAdmin(s) {
 
 function hqSeek() {
   const L = hunts();
-  return h("div", { class: "card" }, h("h2", {}, "Hide and Go Seek"),
-    h("p", { class: "mut" }, "Add and update the hunts here. Teams see them on their Hide and Go Seek tab and add a photo when they find one."),
+  return h("div", { class: "card" }, h("h2", {}, "Seek and Ye Shall Find"),
+    h("p", { class: "mut" }, "Add and update the hunts here. Teams see them on their Hunts tab and add a photo when they find one."),
     h("h3", { class: "cat" }, h("span", {}, "New hunt")),
     h("input", { id: "hz-clue", placeholder: "Clue (no spoilers)", maxlength: "120", autocomplete: "off" }),
     h("input", { id: "hz-area", placeholder: "Area, like Midtown (optional)", maxlength: "40", autocomplete: "off" }),
-    h("input", { id: "hz-pts", type: "number", inputmode: "numeric", placeholder: "Points (1 to 100, default 10)", min: "1", max: "100", onkeydown: onEnter(addHunt) }),
+    h("input", { id: "hz-pts", type: "number", inputmode: "numeric", placeholder: "Points (default 10)", min: "1", max: "25000", onkeydown: onEnter(addHunt) }),
     h("div", { class: "ed" },
       M.np && picLink(M.np, "Photo for the new hunt"),
       h("button", { class: "x", onclick: newPhoto }, M.np ? "Change photo" : "Add photo"),
@@ -635,20 +631,21 @@ function hqSeek() {
     h("p", { class: "mut hint" }, PREVIEW));
 }
 
-/* Rides. HQ adds and updates them (HQ tab, Ride Plans), with Strava or other links and photos. Teams see them and tap I'm in. */
+/* Rides. HQ adds and updates them (HQ tab, Ride Plans), with points, Strava or other links, and photos.
+   Teams see them and add a photo to claim the points. */
 const MAX_PH = 6, MAX_LK = 5;
 function rides() {
   if (!M.rides) M.rides = [
-    { id: "r1", title: "Solstice lights ride", d: isoDay(3), t: "18:30", spot: "The usual spot", note: "14 mi, easy pace. Lights on every bike.", n: 9, photos: [],
+    { id: "r2", title: "Coffee and a spin", pts: 25, spot: "Outside the coffee shop", note: "8 mi, chill. Pastry stop halfway.", photos: [], links: [] },
+    { id: "r1", title: "Solstice lights ride", pts: 50, spot: "The usual spot", note: "14 mi, easy pace. Lights on every bike.", photos: [],
       links: [{ url: "https://www.strava.com/routes/123456789", label: "Strava route (sample link)" }] },
-    { id: "r2", title: "Coffee and a spin", d: isoDay(1), t: "09:00", spot: "Outside the coffee shop", note: "8 mi, chill. Pastry stop halfway.", n: 5, photos: [], links: [] },
-    { id: "r3", title: "New Year’s Eve roll", d: isoDay(13), t: "21:00", spot: "Downtown, by the big sign", note: "20 mi, spicy. Bring a bell and some noise.", n: 14, photos: [], links: [] }
+    { id: "r3", title: "New Year’s Eve roll", pts: 100, spot: "Downtown, by the big sign", note: "20 mi, spicy. Bring a bell and some noise.", photos: [], links: [] }
   ];
   return M.rides;
 }
-const going = () => M.goingBy[S.team] || (M.goingBy[S.team] = new Set());
-const riders = r => r.n + Object.values(M.goingBy).filter(g => g.has(r.id)).length;
-const byWhen = L => [...L].sort((x, y) => (x.d + x.t).localeCompare(y.d + y.t));
+const claimsOf = r => M.claims.filter(c => c.ride === r.id);
+const myClaim = r => M.claims.find(c => c.ride === r.id && c.team === S.team);
+const dropClaim = c => { dropUrl(c.photo); M.claims = M.claims.filter(x => x !== c); };
 
 /* A link has to be a real web address. Anything else (javascript:, mailto:, plain words) is refused. */
 function cleanLink(rawUrl, rawLabel) {
@@ -665,33 +662,46 @@ function cleanLink(rawUrl, rawLabel) {
 }
 const linkEl = l => h("a", { class: "lnk", href: l.url, target: "_blank", rel: "noopener noreferrer" }, l.label + " ↗");
 
-/* ----- team side: see the rides, tap I'm in ----- */
-const goRide = r => { const g = going(); g.has(r.id) ? g.delete(r.id) : g.add(r.id); render(); };
+/* ----- team side: see the rides, add a photo to claim the points ----- */
+async function claimRide(r) {
+  M.err = "";
+  let url;
+  try { url = await pickPhoto(); } catch (e) { M.err = bad(e); return render(); }
+  if (!url) return;
+  if (myClaim(r)) { dropUrl(url); return render(); }
+  M.claims.push({ id: uid(), ride: r.id, team: S.team, name: myName(), photo: url });
+  render();
+}
 
 function rideRow(r) {
-  const inn = going().has(r.id), n = riders(r);
+  const mine = myClaim(r);
   return h("div", { class: "row nochk" },
     h("span", { class: "t" }, h("div", { class: "mk" }, r.title),
-      h("div", { class: "mut" }, timeLabel(r.t) + " · " + r.spot),
+      h("div", { class: "mut" }, r.spot),
       r.note && h("div", { class: "mut" }, r.note)),
-    h("span", { class: "pts" }, dayLabel(r.d)),
+    h("span", { class: "pts" }, fmt(r.pts) + " pts"),
     r.photos.length ? h("div", { class: "thumbs" }, ...r.photos.map(u => picLink(u, "Photo for " + r.title))) : null,
     r.links.length ? h("div", { class: "lks" }, ...r.links.map(linkEl)) : null,
-    h("div", { class: "pf" }, h("span", { class: "mut" }, n + (n === 1 ? " rider in" : " riders in")),
-      h("button", { class: "x " + (inn ? "yel" : "add"), "aria-pressed": inn ? "true" : "false", onclick: () => goRide(r) }, inn ? "I’m in ✓" : "I’m in")));
+    h("div", { class: "pf" },
+      mine ? [picLink(mine.photo, "Your photo"), h("span", { class: "mut" }, "Claimed ★"), h("button", { class: "x blk", onclick: () => { dropClaim(mine); render(); } }, "Remove")]
+      : h("button", { class: "x add", onclick: () => claimRide(r) }, "Add photo to claim")));
 }
 
 function ridesView() {
   mockFor();
-  const L = byWhen(rides());
+  const L = rides(), got = L.filter(r => myClaim(r));
   return h("div", { class: "card" }, h("h2", {}, "Rides"),
     h("p", { class: "mut" }, "Ride or Die"),
-    h("h3", { class: "cat" }, h("span", {}, "Coming up"), h("span", { class: "mut" }, L.length + (L.length === 1 ? " ride" : " rides"))),
+    h("div", { class: "row nochk" },
+      h("span", { class: "t mk" }, "Your crew has claimed " + got.length + " of " + L.length),
+      h("span", { class: "pts" }, fmt(got.reduce((n, r) => n + r.pts, 0)) + " pts")),
+    M.err && h("p", { class: "err" }, M.err),
+    h("h3", { class: "cat" }, h("span", {}, "The rides"), h("span", { class: "mut" }, L.length + (L.length === 1 ? " ride" : " rides"))),
     L.length ? L.map(rideRow) : h("p", { class: "mut" }, "No rides posted yet. HQ adds them here."),
     h("p", { class: "mut hint" }, PREVIEW));
 }
 
-/* ----- HQ side (HQ tab, Ride Plans): add, update and delete rides, with links and photos ----- */
+/* ----- HQ side (HQ tab, Ride Plans): add, update and delete rides, with points, links and photos ----- */
 const thumbWithRemove = (url, alt, onRemove) => h("div", { class: "th" }, picLink(url, alt), h("button", { class: "x", onclick: onRemove }, "Remove"));
 const linkWithRemove = (l, onRemove) => h("span", { class: "lk" }, linkEl(l), h("button", { class: "x", onclick: onRemove }, "Remove"));
 
@@ -709,16 +719,16 @@ function draftLink() {
   render();
 }
 function addRide() {
-  const title = val("nr-title"), d = $("#nr-date").value, t = $("#nr-time").value, spot = val("nr-spot"), note = val("nr-note");
-  M.herr = !title ? "Give the ride a name." : !d ? "Pick a date." : d < isoDay(0) ? "Pick today or a later date." : !t ? "Pick a start time." : !spot ? "Say where you are meeting." : "";
+  const title = val("nr-title"), spot = val("nr-spot"), note = val("nr-note"), raw = val("nr-pts"), pts = raw === "" ? 10 : Number(raw);
+  M.herr = !title ? "Give the ride a name." : !spot ? "Say where you are meeting." : !goodPts(pts) ? PTS_MSG : "";
   let extra = null;
   if (!M.herr && val("nr-url")) {        /* a link that was typed but not added yet still counts */
     if (M.rl.length >= MAX_LK) M.herr = "Up to " + MAX_LK + " links per ride.";
     else { const r = cleanLink($("#nr-url").value, $("#nr-lbl").value); if (r.err) M.herr = r.err; else extra = r.link; }
   }
   if (!M.herr) {
-    rides().push({ id: uid(), title, d, t, spot, note, n: 0, links: extra ? [...M.rl, extra] : M.rl, photos: M.rp });
-    M.rl = []; M.rp = []; clearIn("nr-title", "nr-date", "nr-time", "nr-spot", "nr-note", "nr-url", "nr-lbl");
+    rides().unshift({ id: uid(), title, spot, note, pts, links: extra ? [...M.rl, extra] : M.rl, photos: M.rp });
+    M.rl = []; M.rp = []; clearIn("nr-title", "nr-spot", "nr-note", "nr-pts", "nr-url", "nr-lbl");
   }
   render();
 }
@@ -729,13 +739,11 @@ async function ridePhoto(r) {
   render();
 }
 function saveRide(r) {
-  const k = x => val("re-" + x + "-" + r.id), title = k("title"), d = $("#re-date-" + r.id).value, t = $("#re-time-" + r.id).value, spot = k("spot"), note = k("note");
+  const k = x => val("re-" + x + "-" + r.id), title = k("title"), spot = k("spot"), note = k("note"), pts = Number(k("pts"));
   if (!title) return rowErr(r, "Give the ride a name.");
-  if (!d) return rowErr(r, "Pick a date.");
-  if (d !== r.d && d < isoDay(0)) return rowErr(r, "Pick today or a later date.");
-  if (!t) return rowErr(r, "Pick a start time.");
   if (!spot) return rowErr(r, "Say where you are meeting.");
-  Object.assign(r, { title, d, t, spot, note }); M.rmode = null; M.hrow = null; render();
+  if (!goodPts(pts)) return rowErr(r, PTS_MSG);
+  Object.assign(r, { title, spot, note, pts }); M.rmode = null; M.hrow = null; render();
 }
 function saveRideLink(r) {
   if (r.links.length >= MAX_LK) return rowErr(r, "Up to " + MAX_LK + " links per ride.");
@@ -744,29 +752,25 @@ function saveRideLink(r) {
   r.links.push(c.link); M.rmode = null; M.hrow = null; render();
 }
 function delRide(r) {
-  r.photos.forEach(dropUrl);
-  Object.values(M.goingBy).forEach(g => g.delete(r.id));
+  r.photos.forEach(dropUrl); claimsOf(r).forEach(dropClaim);
   M.rides = rides().filter(x => x !== r); if (M.rmode && M.rmode.id === r.id) M.rmode = null; M.hrow = null; render();
 }
 
 function rideAdmin(r) {
-  const eid = k => "re-" + k + "-" + r.id, mode = M.rmode && M.rmode.id === r.id ? M.rmode.kind : "", n = riders(r);
+  const eid = k => "re-" + k + "-" + r.id, mode = M.rmode && M.rmode.id === r.id ? M.rmode.kind : "", cs = claimsOf(r);
   const open = kind => () => { M.rmode = { id: r.id, kind }; M.hrow = null; render(); };
   return h("div", { class: "row nochk" },
     h("span", { class: "t" }, h("div", { class: "mk" }, r.title),
-      h("div", { class: "mut" }, timeLabel(r.t) + " · " + r.spot),
-      r.note && h("div", { class: "mut" }, r.note),
-      h("div", { class: "mut" }, n + (n === 1 ? " rider in" : " riders in"))),
-    h("span", { class: "pts" }, dayLabel(r.d)),
+      h("div", { class: "mut" }, r.spot),
+      r.note && h("div", { class: "mut" }, r.note)),
+    h("span", { class: "pts" }, fmt(r.pts) + " pts"),
     r.links.length ? h("div", { class: "lks" }, ...r.links.map((l, i) => linkWithRemove(l, () => { r.links.splice(i, 1); render(); }))) : null,
     r.photos.length ? h("div", { class: "thumbs" }, ...r.photos.map((u, i) => thumbWithRemove(u, "Photo for " + r.title, () => { dropUrl(u); r.photos.splice(i, 1); render(); }))) : null,
     mode === "edit" && h("div", { class: "ed" },
       h("input", { id: eid("title"), value: r.title, maxlength: "60", "aria-label": "Ride name", autocomplete: "off" }),
-      h("div", { class: "two" },
-        h("input", { id: eid("date"), type: "date", value: r.d, "aria-label": "Date" }),
-        h("input", { id: eid("time"), type: "time", value: r.t, "aria-label": "Start time" })),
       h("input", { id: eid("spot"), value: r.spot, maxlength: "80", "aria-label": "Where we meet", autocomplete: "off" }),
       h("input", { id: eid("note"), value: r.note || "", maxlength: "100", placeholder: "Distance, pace, notes", "aria-label": "Notes", autocomplete: "off" }),
+      h("input", { id: eid("pts"), type: "number", inputmode: "numeric", value: String(r.pts), min: "1", max: "25000", "aria-label": "Points", onkeydown: onEnter(() => saveRide(r)) }),
       h("button", { class: "x add", onclick: () => saveRide(r) }, "Save"),
       h("button", { class: "x", onclick: () => { M.rmode = null; M.hrow = null; render(); } }, "Cancel")),
     mode === "link" && h("div", { class: "ed" },
@@ -779,20 +783,24 @@ function rideAdmin(r) {
       mode !== "link" && h("button", { class: "x", onclick: open("link") }, "Add link"),
       h("button", { class: "x", onclick: () => ridePhoto(r) }, "Add photo"),
       kill("hr-" + r.id, "Delete", () => delRide(r), "x pink")),
-    rowMsg(r));
+    rowMsg(r),
+    h("div", { class: "fl" },
+      h("div", { class: "mut" }, cs.length ? cs.length + (cs.length === 1 ? " claim" : " claims") : "No claims yet"),
+      ...cs.map(c => h("div", { class: "fnd" },
+        picLink(c.photo, "Photo from " + c.name),
+        h("span", { class: "t" }, c.name + " claimed it with a photo"),
+        kill("hc-" + c.id, "Reject", () => { dropClaim(c); render(); }, "x pink")))));
 }
 
 function hqRides() {
-  const L = byWhen(rides());
+  const L = rides();
   return h("div", { class: "card" }, h("h2", {}, "Ride plans"),
-    h("p", { class: "mut" }, "Add and update the rides here. Teams see them on their Rides tab and tap I’m in. Add Strava or other links, and photos."),
+    h("p", { class: "mut" }, "Add and update the rides here. Teams see them on their Rides tab and add a photo to claim the points. Add Strava or other links, and photos."),
     h("h3", { class: "cat" }, h("span", {}, "New ride")),
     h("input", { id: "nr-title", placeholder: "Ride name", maxlength: "60", autocomplete: "off" }),
-    h("div", { class: "two" },
-      h("input", { id: "nr-date", type: "date", "aria-label": "Date", min: isoDay(0) }),
-      h("input", { id: "nr-time", type: "time", "aria-label": "Start time" })),
     h("input", { id: "nr-spot", placeholder: "Where do we meet?", maxlength: "80", autocomplete: "off" }),
     h("input", { id: "nr-note", placeholder: "Distance, pace, notes", maxlength: "100", autocomplete: "off" }),
+    h("input", { id: "nr-pts", type: "number", inputmode: "numeric", placeholder: "Points (default 10)", min: "1", max: "25000", onkeydown: onEnter(addRide) }),
     h("div", { class: "ed" },
       h("input", { id: "nr-url", class: "wide", inputmode: "url", placeholder: "Link (Strava, map…)", "aria-label": "Link", autocomplete: "off", onkeydown: onEnter(draftLink) }),
       h("input", { id: "nr-lbl", maxlength: "40", placeholder: "Label (optional)", "aria-label": "Link label", autocomplete: "off", onkeydown: onEnter(draftLink) }),
@@ -810,7 +818,7 @@ function hqRides() {
 /* ---------- layout ---------- */
 function teamView() {
   const t = teamById(S.team) || { name: "…" };
-  const tabs = S.team ? [["tasks", "Tasks"], ["feed", "Feed"], ["board", "Leaderboard"], ["seek", "Hide and Go Seek"], ["rides", "Rides"]] : [];
+  const tabs = S.team ? [["tasks", "Tasks"], ["feed", "Feed"], ["board", "Leaderboard"], ["seek", "Hunts"], ["rides", "Rides"]] : [];
   tabs.push(["hq", "HQ"]);
   if (!tabs.some(([k]) => k === S.tab)) S.tab = tabs[0][0];
   return h("div", {},
