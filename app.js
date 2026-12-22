@@ -1,5 +1,5 @@
 "use strict";
-/* poop
+/* poop  */
 
 const $ = s => document.querySelector(s);
 const h = (t, a = {}, ...k) => {
