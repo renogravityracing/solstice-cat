@@ -1,8 +1,5 @@
 "use strict";
-/* Solstice Cat: team scavenger-hunt tracker.
-   Plain JavaScript, no build step. Data, logins and file storage come from Supabase;
-   every rule that matters (team codes, the HQ password, who can write what) is enforced
-   on the server by supabase/setup.sql, never by this file. */
+/* poop
 
 const $ = s => document.querySelector(s);
 const h = (t, a = {}, ...k) => {
