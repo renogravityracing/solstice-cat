@@ -1,6 +1,4 @@
-// Service worker: lets the app open instantly and show its shell when the signal drops.
-// It only touches files from this site, never Supabase or CDN requests, and it always
-// tries the network first so a new deploy shows up right away.
+//
 const CACHE = "solstice-cat-v12";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "manifest.webmanifest",
                "icon-192.png", "icon-512.png", "logo.png",
